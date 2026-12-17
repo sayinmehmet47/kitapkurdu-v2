@@ -12,7 +12,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 process.chdir(root);
 
 // Fail before building if another process owns a test port; never reuse a real app.
-for (const port of [4173, 4175]) {
+const port = Number(process.env.E2E_APP_PORT ?? 4173);
+if (!Number.isInteger(port) || port < 1024 || port > 65535)
+	throw new Error("Invalid local E2E port");
+{
 	const probe = createServer();
 	probe.listen(port, "127.0.0.1");
 	await once(probe, "listening");
@@ -36,7 +39,7 @@ const stubVolume = {
 	},
 };
 const booksApi = createHttpServer((request, response) => {
-	const url = new URL(request.url ?? "/", "http://127.0.0.1:4175");
+	const url = new URL(request.url ?? "/", apiOrigin);
 	const q = url.searchParams.get("q");
 	if (url.pathname === "/works/OL2W.json") {
 		response.writeHead(503, { "content-type": "application/json" });
@@ -102,15 +105,21 @@ const booksApi = createHttpServer((request, response) => {
 		),
 	);
 });
-booksApi.listen(4175, "127.0.0.1");
+booksApi.listen(0, "127.0.0.1");
 await once(booksApi, "listening");
 
+const apiOrigin = `http://127.0.0.1:${booksApi.address().port}`;
+const appOrigin = `http://127.0.0.1:${port}`;
+console.log("E2E endpoints", appOrigin, apiOrigin);
 await mkdir(join(root, ".wrangler"), { recursive: true });
 const statePath = await mkdtemp(join(root, ".wrangler", "e2e-"));
 const configPath = join(statePath, "wrangler.json");
 const config = JSON.parse(
 	await readFile(join(root, "wrangler.e2e.json"), "utf8"),
 );
+config.vars.BETTER_AUTH_URL = appOrigin;
+config.vars.GOOGLE_BOOKS_API_URL = `${apiOrigin}/books/v1/volumes`;
+config.vars.OPEN_LIBRARY_API_URL = `${apiOrigin}/search.json`;
 config.main = fileURLToPath(
 	import.meta.resolve("@tanstack/react-start/server-entry"),
 );
@@ -240,7 +249,7 @@ INSERT INTO account (id, account_id, provider_id, user_id, password) VALUES
 		"--host",
 		"127.0.0.1",
 		"--port",
-		"4173",
+		String(port),
 		"--strictPort",
 	]);
 } finally {

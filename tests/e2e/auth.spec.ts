@@ -5,6 +5,7 @@ const BOOK = "/books/seed-suc-ve-ceza";
 test("signup, private rating, persistence, signout, and sign-in work together", async ({
 	page,
 	browser,
+	baseURL,
 }, info) => {
 	const credentials = await signUp(page);
 	await capture(page, info, "signed-in-account");
@@ -20,7 +21,7 @@ test("signup, private rating, persistence, signout, and sign-in work together", 
 
 	// A second account sees the public review but not the first account's form state.
 	const otherContext = await browser.newContext({
-		baseURL: "http://127.0.0.1:4173",
+		baseURL,
 		extraHTTPHeaders: {
 			"cf-connecting-ip": `198.51.100.${info.workerIndex + 1}`,
 		},
