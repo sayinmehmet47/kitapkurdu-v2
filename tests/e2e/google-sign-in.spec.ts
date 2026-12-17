@@ -2,6 +2,7 @@ import { capture, expect, test } from "./fixtures";
 
 test("Google sign-in sends the browser to Google with this site's callback", async ({
 	page,
+	baseURL,
 }, info) => {
 	// Stop at Google: the test never contacts a real Google account.
 	let google: URL | undefined;
@@ -20,7 +21,7 @@ test("Google sign-in sends the browser to Google with this site's callback", asy
 		"kitapkurdu-e2e.apps.googleusercontent.com",
 	);
 	expect(params?.get("redirect_uri")).toBe(
-		"http://127.0.0.1:4173/api/auth/callback/google",
+		`${baseURL}/api/auth/callback/google`,
 	);
 	expect(params?.get("scope")?.split(" ")).toEqual(
 		expect.arrayContaining(["openid", "email", "profile"]),

@@ -63,7 +63,8 @@ Build output is generated; `deploy:test` always rebuilds the intended target.
 temporary config and secret, and applies SQL migrations **locally** to a different
 D1 identity. Vite does not load normal dotenv files for that test app. Cloudflare
 credentials and hosted-environment selection are removed from its process env.
-Remote bindings are disabled and the server binds only to 127.0.0.1:4173.
+Remote bindings are disabled. Playwright allocates loopback ports per run.
+Manual inspection with `npm run dev:e2e` defaults to 127.0.0.1:4173.
 
 The browser runner refuses to reuse an existing server. Every test gets a new
 browser context and synthetic client IP; auth tests use generated accounts.
@@ -127,3 +128,31 @@ owner's approval on the `test` environment, then runs quick checks,
 environment's `CLOUDFLARE_API_TOKEN` is passed only to the migration and deploy
 steps. Do not deploy from a local checkout or worktree, use the default deploy
 script, or deploy an E2E build. Worker code rollback does not restore database data.
+
+## Parallel agents
+
+Use one checkout per issue. For example, from a clean repository with a current
+origin/main, run the following for a new branch (replace the example names).
+
+```sh
+git worktree add -b feat/issue-123 ../kk-123 origin/main
+cd ../kk-123
+npm run setup:agent
+npm run verify
+```
+
+Use Node 24 and install Playwright system libraries on the host once if needed.
+Each worktree owns its node_modules, dist, generated routes, temporary D1/R2
+storage, test-results and playwright-report. Never share those directories.
+Playwright selects an available local app port and each mock server binds port
+zero. For manual inspection on a different port use E2E_APP_PORT=5190 npm run dev:e2e.
+A busy app port fails closed. The inspection MCP remains restricted to 4173.
+
+To reproduce the overlap check, run the following in separate worktrees at the
+same time. Both commands must pass, write separate reports and clean up their
+own temporary .wrangler/e2e-* directory.
+
+```sh
+npm run test:e2e -- auth.spec.ts google-sign-in.spec.ts books-filters.spec.ts --project=desktop-chromium
+npm run test:e2e -- import.spec.ts books-filters.spec.ts --project=mobile-chromium
+```

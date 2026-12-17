@@ -87,3 +87,12 @@ deployment script handles this; do not deploy a local/E2E build with `--env test
   and never deploys. Only the manual, approval-gated **Deploy test** workflow can
   read `CLOUDFLARE_API_TOKEN` (stored in the `test` environment). Merging and
   deployments remain user-controlled.
+
+## Concurrent tasks
+
+Give each concurrent issue a separate Git worktree and branch from current main.
+Run `npm run setup:agent` in a fresh worktree. Keep dependencies, build output,
+test state and reports local to that checkout. Run one verification pipeline per
+worktree. See docs/development.md for the parallel smoke test.
+Before an authorized merge, confirm that the Quality checks job passed for
+the current PR head. Recheck after any new commit.
