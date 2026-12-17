@@ -136,6 +136,7 @@ type LookupFn = (query: MetadataQuery) => Promise<BookMetadata | null>;
  * written.
  */
 export async function storeUploadedBook({
+	storyId,
 	db,
 	bucket,
 	userId,
@@ -155,6 +156,7 @@ export async function storeUploadedBook({
 	format: BookFileFormat;
 	limits?: UploadLimits;
 	lookup?: LookupFn;
+	storyId?: string;
 }) {
 	const data = uploadDetails.parse(details);
 	if (!Number.isSafeInteger(size) || size <= 0)
@@ -225,7 +227,7 @@ export async function storeUploadedBook({
 	const found =
 		lookup && missing ? await lookup({ isbn, name: data.name, author }) : null;
 
-	const id = crypto.randomUUID();
+	const id = storyId ?? crypto.randomUUID();
 	try {
 		if (embeddedCover) {
 			await bucket.put(coverKey(id), embeddedCover.bytes, {
@@ -260,7 +262,8 @@ export async function storeUploadedBook({
 			.get();
 	} catch (error) {
 		// Never leave stored files without a book row.
-		await bucket.delete([key, coverKey(id)]);
+		if (embeddedCover) await bucket.delete([key, coverKey(id)]);
+		else await bucket.delete(key);
 		throw error;
 	}
 }

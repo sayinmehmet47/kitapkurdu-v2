@@ -24,6 +24,9 @@ test("bulk import is for admins only", async ({ page }) => {
 		page.getByText("Bu sayfa yalnızca yöneticiler içindir."),
 	).toBeVisible();
 	await expect(page.locator("#import-files")).toHaveCount(0);
+	await expect(
+		page.getByRole("region", { name: "Türk klasikleri" }),
+	).toHaveCount(0);
 });
 
 test("an admin imports many files at once, with checks before upload", async ({
@@ -128,4 +131,48 @@ test("an admin imports many files at once, with checks before upload", async ({
 	).toHaveCount(1);
 	await page.goto(`/books?q=${encodeURIComponent(`Toplu ${id}`)}`);
 	await expect(page.getByRole("heading", { name: /^Toplu / })).toHaveCount(1);
+});
+
+test("an admin previews an attributed story, adds it and safely retries", async ({
+	page,
+}, info) => {
+	await signInAsAdmin(page);
+	const title = info.project.name === "mobile-chromium" ? "Forsa" : "Kaşağı";
+	const section = page.getByRole("region", { name: "Türk klasikleri" });
+	for (const expected of ["1 eklendi · 0 atlandı", "0 eklendi · 1 atlandı"]) {
+		await page.goto("/books/import");
+		await section.getByRole("button", { name: "Öyküleri incele" }).click();
+		await expect(section.getByRole("checkbox")).toHaveCount(8);
+		await expect(
+			section.getByRole("link", { name: "CC BY-SA 4.0" }),
+		).toHaveAttribute(
+			"href",
+			"https://creativecommons.org/licenses/by-sa/4.0/",
+		);
+		await section.getByRole("checkbox", { name: title, exact: true }).check();
+		await section.getByRole("button", { name: "Öyküleri ekle (1)" }).click();
+		await expect(section.getByRole("status")).toContainText(expected);
+	}
+	await capture(page, info, "story-preview");
+	await page.goto(`/books?q=${encodeURIComponent(title)}`);
+	await expect(
+		page.getByRole("heading", { name: title, exact: true }),
+	).toHaveCount(1);
+
+	// This suite shares a small storage quota with the PDF and WebKit tests.
+	// Only delete the known synthetic record created by this project.
+	const id =
+		title === "Forsa" ? "tr-wikisource-167612" : "tr-wikisource-172873";
+	const url = `/api/books/${id}/download`;
+	const download = await page.request.get(url);
+	expect(download.status()).toBe(200);
+	expect(download.headers()["content-type"]).toContain("application/epub+zip");
+	await page.goto(`/books/${id}`);
+	await expect(
+		page.getByRole("heading", { level: 1, name: title, exact: true }),
+	).toBeVisible();
+	page.once("dialog", (dialog) => dialog.accept());
+	await page.getByRole("button", { name: "Kitabı sil", exact: true }).click();
+	await expect(page).toHaveURL(/\/books\/?$/);
+	expect((await page.request.get(url)).status()).toBe(404);
 });
