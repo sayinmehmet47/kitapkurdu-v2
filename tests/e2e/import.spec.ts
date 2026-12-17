@@ -158,4 +158,21 @@ test("an admin previews an attributed story, adds it and safely retries", async 
 	await expect(
 		page.getByRole("heading", { name: title, exact: true }),
 	).toHaveCount(1);
+
+	// This suite shares a small storage quota with the PDF and WebKit tests.
+	// Only delete the known synthetic record created by this project.
+	const id =
+		title === "Forsa" ? "tr-wikisource-167612" : "tr-wikisource-172873";
+	const url = `/api/books/${id}/download`;
+	const download = await page.request.get(url);
+	expect(download.status()).toBe(200);
+	expect(download.headers()["content-type"]).toContain("application/epub+zip");
+	await page.goto(`/books/${id}`);
+	await expect(
+		page.getByRole("heading", { level: 1, name: title, exact: true }),
+	).toBeVisible();
+	page.once("dialog", (dialog) => dialog.accept());
+	await page.getByRole("button", { name: "Kitabı sil", exact: true }).click();
+	await expect(page).toHaveURL(/\/books\/?$/);
+	expect((await page.request.get(url)).status()).toBe(404);
 });

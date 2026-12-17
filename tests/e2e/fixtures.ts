@@ -8,10 +8,12 @@ import {
 } from "@playwright/test";
 import { coverPng } from "../fixtures/book-files";
 
+const localOrigin = `http://127.0.0.1:${Number(process.env.E2E_APP_PORT)}`;
+
 export async function guardLocalNetwork(context: BrowserContext) {
 	await context.route("**/*", async (route) => {
 		const url = new URL(route.request().url());
-		if (url.origin === "http://127.0.0.1:4173") {
+		if (url.origin === localOrigin) {
 			await route.continue();
 		} else if (
 			url.hostname === "fonts.googleapis.com" &&
@@ -47,7 +49,7 @@ export const test = base.extend<{ expectedBrowserErrors: ExpectedErrors }>({
 	// Give each isolated browser context its own synthetic client IP for auth rate limiting.
 	// The hosted Cloudflare edge overwrites this header; tests only use the local emulator.
 	extraHTTPHeaders: async ({ baseURL }, use) => {
-		expect(baseURL).toBe("http://127.0.0.1:4173");
+		expect(baseURL).toBe(localOrigin);
 		const octets = randomBytes(3);
 		await use({
 			"cf-connecting-ip": `10.${octets[0]}.${octets[1]}.${octets[2]}`,
