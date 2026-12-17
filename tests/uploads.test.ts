@@ -7,6 +7,7 @@ import { Miniflare } from "miniflare";
 import { createDb } from "../src/db/index";
 import { book, user } from "../src/db/schema";
 import { BookFileError } from "../src/lib/book-file-format";
+import { importStory } from "../src/lib/story-import";
 import {
 	createBookWithFile,
 	storeUploadedBook,
@@ -497,6 +498,33 @@ test("book uploads store the file in R2 and the metadata in D1", {
 			);
 			assert.equal(await objectCount(), before);
 			assert.equal((await db.select().from(book)).length, rows);
+		},
+	);
+	await t.test(
+		"story imports enforce admin access, storage limits and idempotency",
+		async () => {
+			const before = (await bucket.list()).objects.length;
+			const admin = { id: owner.id, role: "admin" };
+			const save = () => importStory(db, bucket, admin, "172873");
+			await assert.rejects(
+				importStory(db, bucket, { id: owner.id, role: "user" }, "172873"),
+				/Administrator/,
+			);
+			await assert.rejects(
+				importStory(db, bucket, admin, "0"),
+				/Unknown source/,
+			);
+			await assert.rejects(
+				importStory(db, bucket, admin, "172873", "1"),
+				UploadLimitError,
+			);
+			assert.equal((await bucket.list()).objects.length, before);
+			assert.deepEqual((await Promise.all([save(), save()])).sort(), [
+				"added",
+				"skipped",
+			]);
+			assert.equal(await save(), "skipped");
+			assert.equal((await bucket.list()).objects.length, before + 1);
 		},
 	);
 });

@@ -53,3 +53,29 @@ export const checkExistingBook = createServerFn({ method: "POST" })
 			throw new Error("Only admins can import books.");
 		return { id: await findExistingBook(createDb(env.DB), data) };
 	});
+
+export const previewStories = createServerFn({ method: "GET" }).handler(
+	async () => {
+		const session = await currentSession();
+		if (session?.user.role !== "admin")
+			throw new Error("Administrator access required");
+		const { catalog, author, license } = await import("./story-catalog");
+		return { catalog, author, license };
+	},
+);
+
+export const addStory = createServerFn({ method: "POST" })
+	.validator(z.string().regex(/^\d{1,10}$/))
+	.handler(async ({ data }) => {
+		const session = await currentSession();
+		if (session?.user.role !== "admin")
+			throw new Error("Administrator access required");
+		const { importStory } = await import("./story-import");
+		return importStory(
+			createDb(env.DB),
+			env.BOOKS,
+			session.user,
+			data,
+			env.UPLOAD_MAX_TOTAL_BYTES,
+		);
+	});

@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookCover } from "#/components/books/BookCover";
+import { StoryImport } from "#/components/books/StoryImport";
 import { Button } from "#/components/ui/button";
 import { Input } from "#/components/ui/input";
 import {
@@ -377,6 +378,7 @@ function ImportPage() {
 					çevrimiçi kaynaklardan doldurulur. Kontrol edip hepsini birden yükle.
 				</p>
 
+				{rows.length === 0 && <StoryImport disabled={!hydrated || busy} />}
 				<label
 					htmlFor="import-files"
 					data-hydrated={hydrated ? "true" : undefined}
