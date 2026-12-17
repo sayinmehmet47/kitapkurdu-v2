@@ -1,14 +1,4 @@
-import {
-	and,
-	count,
-	desc,
-	eq,
-	isNull,
-	like,
-	or,
-	type SQL,
-	sql,
-} from "drizzle-orm";
+import { and, count, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "#/db";
 import { book } from "#/db/schema";
@@ -47,8 +37,11 @@ export async function listBooks(db: Database, input: unknown) {
 	if (language) conditions.push(eq(book.language, language));
 
 	if (category) {
-		// Category is stored as a JSON array; match the quoted element.
-		conditions.push(like(book.category, `%"${category}"%`));
+		// Compare decoded JSON values literally, preserving ASCII case folding.
+		conditions.push(sql`exists (
+			select 1 from json_each(${book.category}) as item
+			where item.value = ${category} collate nocase
+		)`);
 	}
 
 	const where = and(...conditions);

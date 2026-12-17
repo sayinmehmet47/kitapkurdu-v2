@@ -76,4 +76,16 @@ test("listBooks filters by language and category, and lists categories", {
 		"Klasik",
 		"Roman",
 	]);
+
+	const categories = ["R%", "Roma_", 'Çocuk "Öykü"', "Ö".repeat(100)];
+	await db.insert(book).values({ name: "Seçki", category: categories });
+	for (const category of categories) {
+		const result = await listBooks(db, { category });
+		assert.deepEqual(names(result), ["Seçki"], category);
+		assert.equal(result.total, 1);
+	}
+	assert.deepEqual(names(await listBooks(db, { category: "roman" })), [
+		"Sefiller",
+		"Suç ve Ceza",
+	]);
 });
